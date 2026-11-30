@@ -1,0 +1,55 @@
+{
+  "defaultAction": "SCMP_ACT_ALLOW",
+  "architectures": ["SCMP_ARCH_X86_64", "SCMP_ARCH_X86", "SCMP_ARCH_X32", "SCMP_ARCH_AARCH64", "SCMP_ARCH_ARM"],
+  "syscalls": [
+    {
+      "names": ["ptrace", "process_vm_readv", "process_vm_writev"],
+      "action": "SCMP_ACT_ERRNO", "errnoRet": 1,
+      "comment": "Sin depuracion ni lectura de la memoria de otros procesos"
+    },
+    {
+      "names": ["mount", "umount", "umount2", "pivot_root", "chroot", "open_tree", "move_mount", "fsopen",
+                "fsconfig", "fsmount", "fspick", "mount_setattr"],
+      "action": "SCMP_ACT_ERRNO", "errnoRet": 1,
+      "comment": "Sin montar sistemas de archivos ni cambiar la raiz"
+    },
+    {
+      "names": ["unshare", "setns"],
+      "action": "SCMP_ACT_ERRNO", "errnoRet": 1,
+      "comment": "Sin crear ni entrar a nuevos namespaces (escape de contenedor)"
+    },
+    {
+      "names": ["init_module", "finit_module", "delete_module", "create_module", "get_kernel_syms", "query_module",
+                "kexec_load", "kexec_file_load", "reboot", "swapon", "swapoff"],
+      "action": "SCMP_ACT_ERRNO", "errnoRet": 1,
+      "comment": "Sin modulos del kernel, kexec, reinicio ni swap"
+    },
+    {
+      "names": ["bpf", "perf_event_open", "userfaultfd", "lookup_dcookie", "fanotify_init"],
+      "action": "SCMP_ACT_ERRNO", "errnoRet": 1,
+      "comment": "Sin BPF, perf ni primitivas usadas en explotacion del kernel"
+    },
+    {
+      "names": ["keyctl", "add_key", "request_key"],
+      "action": "SCMP_ACT_ERRNO", "errnoRet": 1,
+      "comment": "Sin el llavero del kernel"
+    },
+    {
+      "names": ["open_by_handle_at", "name_to_handle_at"],
+      "action": "SCMP_ACT_ERRNO", "errnoRet": 1,
+      "comment": "Sin escape por file handles"
+    },
+    {
+      "names": ["settimeofday", "clock_settime", "clock_adjtime", "adjtimex", "acct", "iopl", "ioperm",
+                "quotactl", "nfsservctl", "_sysctl", "uselib", "ustat", "personality"],
+      "action": "SCMP_ACT_ERRNO", "errnoRet": 1,
+      "comment": "Sin cambiar el reloj, contabilidad, E/S directa ni llamadas obsoletas"
+    },
+    {
+      "names": ["socket"],
+      "action": "SCMP_ACT_ERRNO", "errnoRet": 1,
+      "args": [{"index": 0, "value": 17, "op": "SCMP_CMP_EQ"}],
+      "comment": "Sin sockets crudos AF_PACKET (sniffing)"
+    }
+  ]
+}

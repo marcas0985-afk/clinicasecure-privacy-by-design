@@ -1,0 +1,8 @@
+Flask
+mysql-connector-python
+bcrypt
+argon2-cffi
+pyotp
+cryptography
+python-dotenv
+reportlab

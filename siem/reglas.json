@@ -1,0 +1,40 @@
+[
+  {
+    "id": "R1-FUERZA-BRUTA",
+    "nombre": "Ataque de fuerza bruta contra el login",
+    "tipo": "umbral",
+    "severidad": "ALTA",
+    "eventos": ["login_fallido", "login_bloqueado"],
+    "agrupar_por": "ip",
+    "umbral": 5,
+    "ventana_s": 60,
+    "cooldown_s": 120,
+    "recomendacion": "Bloquear la IP en el firewall y revisar las cuentas atacadas"
+  },
+  {
+    "id": "R2-CONSULTA-MASIVA",
+    "nombre": "Consulta masiva de expedientes en ventana corta",
+    "tipo": "umbral",
+    "severidad": "CRITICA",
+    "eventos": ["consulta_expediente", "ver_expediente", "acceso_denegado", "desbloquear_expediente"],
+    "agrupar_por": "usuario",
+    "distintos": "expediente",
+    "umbral": 8,
+    "ventana_s": 30,
+    "cooldown_s": 120,
+    "recomendacion": "Suspender la sesion del usuario y notificar al responsable de proteccion de datos"
+  },
+  {
+    "id": "R3-POSIBLE-COMPROMISO",
+    "nombre": "Inicio de sesion exitoso tras fuerza bruta",
+    "tipo": "secuencia",
+    "severidad": "CRITICA",
+    "fallo": ["login_fallido", "login_bloqueado"],
+    "exito": ["login_ok"],
+    "agrupar_por": "ip",
+    "fallos": 3,
+    "ventana_s": 120,
+    "cooldown_s": 300,
+    "recomendacion": "Forzar cambio de contrasena y reinicio del 2FA de la cuenta"
+  }
+]

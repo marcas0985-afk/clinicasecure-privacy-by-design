@@ -1,0 +1,39 @@
+# Despliegue endurecido: app + SIEM. La app usa la MariaDB del anfitrion (network_mode: host).
+# Cargar antes los perfiles:  sudo ./sandbox/cargar_perfiles.sh
+x-endurecido: &endurecido
+  user: "10001:10001"
+  read_only: true
+  network_mode: host
+  cap_drop: [ALL]
+  pids_limit: 128
+  mem_limit: 512m
+  restart: unless-stopped
+  tmpfs: ["/tmp:rw,noexec,nosuid,size=32m"]
+
+services:
+  siem:
+    <<: *endurecido
+    build: .
+    command: ["python", "-m", "siem.colector", "--host", "127.0.0.1", "--udp", "5514", "--tcp", "5514", "--web", "5601"]
+    volumes: ["./siem/datos:/app/siem/datos"]
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=./sandbox/seccomp-clinicasecure.json
+
+  app:
+    <<: *endurecido
+    build: .
+    env_file: .env
+    environment:
+      SYSLOG_HOST: "127.0.0.1"
+      SYSLOG_PORT: "5514"
+      FLASK_HOST: "127.0.0.1"
+      SANDBOX: "0"            # el contenedor ya confina; poner 1 para sumar Landlock + Seccomp internos
+    volumes:
+      - ./exportaciones:/app/exportaciones
+      - ./certificados:/app/certificados
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=./sandbox/seccomp-clinicasecure.json
+      - apparmor=clinicasecure-app
+    depends_on: [siem]

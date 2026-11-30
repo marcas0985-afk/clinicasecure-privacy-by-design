@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Ciclo de vida del dato - ClinicaSecure</title>
+<style>
+  :root { --bg:#f4f6fb; --card:#fff; --ink:#1f2a44; --mut:#6b7794; --pri:#4f46e5; --bad:#c0392b; --ok:#1e8e5a; --line:#e2e6f0; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Poppins,system-ui,sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--ink); color:#fff; padding:14px 28px; display:flex; justify-content:space-between; align-items:center; }
+  header a { color:#cdd5f0; text-decoration:none; font-size:14px; }
+  main { max-width:1050px; margin:24px auto; padding:0 18px; display:grid; gap:20px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px 24px; }
+  h2 { margin:0 0 4px; font-size:18px; } p.sub { margin:0 0 14px; color:var(--mut); font-size:13px; }
+  label { font-size:12px; color:var(--mut); display:block; margin-bottom:3px; }
+  input { padding:8px 10px; border:1px solid var(--line); border-radius:8px; font:inherit; width:100%; }
+  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin-bottom:10px; } .row > div { flex:1; min-width:140px; }
+  button { background:var(--pri); color:#fff; border:0; border-radius:8px; padding:9px 16px; font:inherit; cursor:pointer; }
+  button.danger { background:var(--bad); } button.sec { background:#e8ebf6; color:var(--ink); }
+  table { width:100%; border-collapse:collapse; font-size:13px; margin-top:10px; } th,td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); }
+  th { color:var(--mut); font-weight:500; } code { font-size:12px; }
+  pre { background:#0f172a; color:#d6e2ff; padding:12px; border-radius:8px; font-size:12px; overflow:auto; max-height:260px; }
+  .tag { display:inline-block; padding:1px 8px; border-radius:20px; font-size:11px; background:#eef0fb; }
+  .warn { background:#fdecea; color:var(--bad); padding:8px 12px; border-radius:8px; font-size:13px; margin-bottom:10px; }
+</style>
+</head>
+<body>
+<header><strong>ClinicaSecure · Ciclo de vida del dato</strong><a href="/admin">← Panel de administración</a></header>
+<main>
+
+<section id="s-exp">
+  <h2>1. Exportación analítica desidentificada</h2>
+  <p class="sub">Safe Harbor (sin los 18 identificadores) + k-anonimato con l-diversidad sobre edad y grupo sanguíneo. Los archivos caducan solos (TTL).</p>
+  <div class="row">
+    <div><label>k (tamaño mínimo de grupo)</label><input id="k" type="number" value="3" min="2" max="20"></div>
+    <div><label>l (diagnósticos distintos por grupo)</label><input id="l" type="number" value="2" min="1" max="7"></div>
+    <div><button onclick="exportar()">Generar exportación</button></div>
+  </div>
+  <pre id="out-exp">Sin ejecutar.</pre>
+  <table id="t-exp"></table>
+</section>
+
+<section id="s-ttl">
+  <h2>2. Retención temporal (TTL)</h2>
+  <p class="sub">Elimina con sobrescritura los expedientes con plazo vencido, identidades sin expediente y exportaciones caducadas. También corre programado con <code>ttl_job.py</code>.</p>
+  <div id="ttl-pend" class="sub"></div>
+  <div class="row">
+    <div><label>Código 2FA (solo para ejecutar de verdad)</label><input id="ttl-cod" inputmode="numeric" maxlength="6" autocomplete="off"></div>
+    <div><button class="sec" onclick="ttl(true)">Simular</button> <button class="danger" onclick="ttl(false)">Ejecutar TTL ahora</button></div>
+  </div>
+  <pre id="out-ttl">Sin ejecutar.</pre>
+</section>
+
+<section id="s-arco">
+  <h2>3. Derecho ARCO: Cancelación / Supresión</h2>
+  <p class="sub">Borrado seguro NIST SP 800-88 (Clear, 3 pasadas) de TODOS los registros del paciente, en la base clínica y en la bóveda, con certificado SHA-256.</p>
+  <div class="warn">Acción irreversible. Se elimina al paciente completo, no solo el expediente indicado.</div>
+  <div class="row">
+    <div><label>ID del expediente</label><input id="a-id" type="number" min="1"></div>
+    <div><label>Folio de la solicitud ARCO</label><input id="a-folio" maxlength="60" placeholder="ARCO-2026-0001"></div>
+    <div><label>Motivo</label><input id="a-motivo" maxlength="200" placeholder="Solicitud del titular"></div>
+  </div>
+  <div class="row">
+    <div><label>Escribe SUPRIMIR para confirmar</label><input id="a-conf" autocomplete="off"></div>
+    <div><label>Código 2FA</label><input id="a-cod" inputmode="numeric" maxlength="6" autocomplete="off"></div>
+    <div><button class="danger" onclick="arco()">Suprimir con certificado</button></div>
+  </div>
+  <pre id="out-arco">Sin ejecutar.</pre>
+</section>
+
+<section id="s-cert">
+  <h2>4. Certificados de sanitización emitidos</h2>
+  <p class="sub">No contienen datos personales: el paciente aparece solo como SHA-256 de su token.</p>
+  <table id="t-cert"></table>
+</section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+async function post(url, body) {
+  const r = await fetch(url, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+  return {ok:r.ok, data: await r.json().catch(()=>({error:"Respuesta no válida"}))};
+}
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function refrescar() {
+  const r = await fetch("/admin/ciclo-vida/estado"); if (!r.ok) return; const d = await r.json();
+  $("t-exp").innerHTML = "<tr><th>ID</th><th>Archivo</th><th>k</th><th>l</th><th>Filas</th><th>Suprimidos</th><th>Expira</th><th></th></tr>" +
+    d.exportaciones.map(e => `<tr><td>${e.id}</td><td><code>${esc(e.archivo)}</code></td><td>${e.k}</td><td>${e.l}</td><td>${e.filas}</td><td>${e.suprimidos}</td><td>${esc(e.expira_en)}</td><td><a href="/admin/exportacion/${e.id}/descargar">Descargar</a></td></tr>`).join("");
+  $("t-cert").innerHTML = "<tr><th>Fecha</th><th>Origen</th><th>Folio</th><th>Registros</th><th>SHA-256</th><th></th></tr>" +
+    d.certificados.map(c => `<tr><td>${esc(c.emitido_en)}</td><td><span class="tag">${esc(c.origen)}</span></td><td>${esc(c.folio_arco||"—")}</td><td>${c.registros}</td><td><code>${esc(c.sha256.slice(0,16))}…</code></td><td><a href="/admin/certificados/${encodeURIComponent(c.id)}.json">JSON</a> · <a href="/admin/certificados/${encodeURIComponent(c.id)}.pdf">PDF</a></td></tr>`).join("");
+  const p = d.ttl_pendiente;
+  $("ttl-pend").textContent = `Pendiente por vencer hoy: ${p.expedientes} expediente(s), ${p.identidades_huerfanas} identidad(es) huérfana(s), ${p.exportaciones} exportación(es).`;
+}
+async function exportar() {
+  const r = await post("/admin/exportacion/generar", {k:+$("k").value, l:+$("l").value});
+  $("out-exp").textContent = JSON.stringify(r.data, null, 2); refrescar();
+}
+async function ttl(simular) {
+  if (!simular && !confirm("Se eliminarán de forma segura los datos con plazo vencido. ¿Continuar?")) return;
+  const r = await post("/admin/ttl/ejecutar", {simular, codigo:$("ttl-cod").value});
+  $("out-ttl").textContent = JSON.stringify(r.data, null, 2); $("ttl-cod").value = ""; refrescar();
+}
+async function arco() {
+  if (!confirm("Esta supresión es IRREVERSIBLE. ¿Continuar?")) return;
+  const r = await post("/admin/arco/supresion", {expediente_id:$("a-id").value, folio_arco:$("a-folio").value,
+    motivo:$("a-motivo").value, confirmacion:$("a-conf").value, codigo:$("a-cod").value});
+  $("out-arco").textContent = JSON.stringify(r.data, null, 2); $("a-cod").value = ""; $("a-conf").value = ""; refrescar();
+}
+refrescar();
+</script>
+</body>
+</html>

@@ -20,3 +20,23 @@
 - `sandbox.py`: Landlock + Seccomp-BPF dentro del proceso (`SANDBOX=1`). `demo_sandbox.py` lo demuestra.
 - `Dockerfile`, `docker-compose.yml`, `sandbox/seccomp-clinicasecure.json`, `sandbox/apparmor-clinicasecure-app`.
 - `simular_ataques.py`: fuerza bruta, consulta masiva e inyeccion de eventos sinteticos.
+
+## Revisión de la base de datos
+
+El esquema final de las dos bases (`sistema_clinico` y `clinica_bobeda`) está en `esquema_clinicasecure_v2.sql`, sin datos.
+
+### Con phpMyAdmin (XAMPP)
+1. Abrir phpMyAdmin y entrar a la pestaña **Importar**.
+2. Elegir `esquema_clinicasecure_v2.sql` y pulsar **Continuar**. Se crean las dos bases con sus tablas y columnas.
+3. Para los usuarios con permisos mínimos, abrir la pestaña **SQL** y ejecutar el contenido de `crear_usuario_bd.sql`.
+4. Revisar: en `sistema_clinico` las tablas clínicas guardan solo tokens; en `clinica_bobeda` está la identidad real.
+
+### Con terminal
+```bash
+mysql -u root -p < esquema_clinicasecure_v2.sql
+mysql -u root -p -e "SHOW TABLES FROM clinica_bobeda; SHOW TABLES FROM sistema_clinico;"
+```
+
+### Con la aplicación funcionando
+El esquema solo da la estructura. Para datos y la app completa se usan las migraciones y el generador:
+`python migrar_paso2.py`, `python migrar_paso3.py`, `python generar_datos_sinteticos.py --n 200`.
